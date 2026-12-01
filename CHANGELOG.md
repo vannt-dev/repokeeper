@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/vannt-dev/repokeeper/compare/v0.22.0...v0.23.0) (2026-12-01)
+
+
+### Features
+
+* **status:** name the vulnerable packages and flag security updates that are off ([#127](https://github.com/vannt-dev/repokeeper/issues/127)) ([9164d34](https://github.com/vannt-dev/repokeeper/commit/9164d343e821b1f4b7c832730b67e7e034dd92a1))
+
 ## [0.22.0](https://github.com/vannt-dev/repokeeper/compare/v0.21.0...v0.22.0) (2026-11-26)
 
 
