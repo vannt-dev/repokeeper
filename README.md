@@ -174,7 +174,10 @@ standard behind: region-snap (run `repokeeper update` there)
 For each repository that is not archived (forks only with `--forks`) it reads:
 
 - **prs**: open pull requests, with the combined state of their check runs.
-- **alerts**: open Dependabot alerts by severity; `off` when Dependabot alerts are disabled.
+- **alerts**: open Dependabot alerts by severity; `off` when Dependabot alerts are disabled. Below the
+  table, each vulnerable package is named with the version that fixes it and the manifests it is in,
+  and a repository that has alerts while Dependabot security updates are off is pointed out: nothing
+  will open a pull request with the fix there.
 - **ci**: the latest finished run of each workflow on the default branch. Dependabot's update jobs,
   Pages deployments, pull request runs and cancelled or skipped runs are left out; `none` when nothing
   ran. A failure is listed with its date and link, since it may be an old run of a workflow that no

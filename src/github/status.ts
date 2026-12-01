@@ -34,7 +34,26 @@ export interface PullRequest {
   checks: CheckState;
 }
 
-export type Alerts = { state: "off" } | { state: "on"; total: number; bySeverity: Record<string, number> };
+/** One vulnerable package of the open alerts; the same package in several manifests is one entry. */
+export interface AlertPackage {
+  name: string;
+  ecosystem: string;
+  severity: string;
+  /** The first version without the vulnerability; null when no release fixes it yet. */
+  patched: string | null;
+  manifests: string[];
+}
+
+export type Alerts =
+  | { state: "off" }
+  | {
+      state: "on";
+      total: number;
+      bySeverity: Record<string, number>;
+      packages: AlertPackage[];
+      /** Whether Dependabot opens pull requests for the alerts; read only when there are alerts. */
+      securityUpdates?: boolean;
+    };
 
 export interface FailedWorkflow {
   name: string;
@@ -245,8 +264,44 @@ async function pulls(api: GitHubApi, base: string): Promise<PullRequest[]> {
 
 const SEVERITIES = ["critical", "high", "medium", "low"];
 
+interface RawAlert {
+  security_advisory?: { severity?: string };
+  security_vulnerability?: { severity?: string; first_patched_version?: { identifier?: string } | null };
+  dependency?: { package?: { name?: string; ecosystem?: string }; manifest_path?: string };
+}
+
+const rank = (severity: string) => (SEVERITIES.indexOf(severity) + SEVERITIES.length + 1) % (SEVERITIES.length + 1);
+
+/** The packages the alerts name, worst first; an alert without a package name is counted but not listed. */
+function alertPackages(list: RawAlert[]): AlertPackage[] {
+  const packages = new Map<string, AlertPackage>();
+  for (const alert of list) {
+    const name = alert.dependency?.package?.name;
+    if (!name) continue;
+    const ecosystem = alert.dependency?.package?.ecosystem ?? "?";
+    const severity = alert.security_advisory?.severity ?? alert.security_vulnerability?.severity ?? "unknown";
+    const patched = alert.security_vulnerability?.first_patched_version?.identifier ?? null;
+    const key = `${ecosystem}\n${name}\n${patched}`;
+    const entry = packages.get(key) ?? { name, ecosystem, severity, patched, manifests: [] };
+    if (rank(severity) < rank(entry.severity)) entry.severity = severity;
+    const manifest = alert.dependency?.manifest_path;
+    if (manifest && !entry.manifests.includes(manifest)) entry.manifests.push(manifest);
+    packages.set(key, entry);
+  }
+  return [...packages.values()].sort((a, b) => rank(a.severity) - rank(b.severity) || a.name.localeCompare(b.name));
+}
+
+/** Whether Dependabot security updates are on; undefined when the token may not read the setting. */
+async function securityUpdates(api: GitHubApi, base: string): Promise<boolean | undefined> {
+  try {
+    const { status, data } = await api.request("GET", `${base}/automated-security-fixes`);
+    if (status === 200 && typeof data === "object" && data !== null && "enabled" in data) return data.enabled === true;
+  } catch {}
+  return undefined;
+}
+
 async function alerts(api: GitHubApi, base: string): Promise<Alerts> {
-  let list: { security_advisory?: { severity?: string }; security_vulnerability?: { severity?: string } }[];
+  let list: RawAlert[];
   try {
     list = await getCursor(api, `${base}/dependabot/alerts?state=open`);
   } catch (error) {
@@ -262,7 +317,14 @@ async function alerts(api: GitHubApi, base: string): Promise<Alerts> {
   for (const severity of [...SEVERITIES, ...Object.keys(bySeverity).filter((s) => !SEVERITIES.includes(s))]) {
     if (bySeverity[severity]) ordered[severity] = bySeverity[severity];
   }
-  return { state: "on", total: list.length, bySeverity: ordered };
+  const updates = list.length > 0 ? await securityUpdates(api, base) : undefined;
+  return {
+    state: "on",
+    total: list.length,
+    bySeverity: ordered,
+    packages: alertPackages(list),
+    ...(updates === undefined ? {} : { securityUpdates: updates }),
+  };
 }
 
 interface WorkflowRun {
