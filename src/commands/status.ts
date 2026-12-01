@@ -89,6 +89,27 @@ export function renderStatus(statuses: RepoStatus[], all: boolean): string[] {
     isError(s.pulls) ? [] : s.pulls.map((p) => [`${s.repo}#${p.number}`, p.author, `checks ${p.checks}`, p.title]),
   );
   if (pulls.length > 0) lines.push("", "open pull requests:", ...table(pulls).map((line) => `  ${line}`));
+  const vulnerable = shown.flatMap((s) =>
+    isError(s.alerts) || s.alerts.state === "off"
+      ? []
+      : s.alerts.packages.map((p) => [
+          s.repo,
+          p.severity,
+          `${p.ecosystem} ${p.name}`,
+          p.patched === null ? "no fixed release" : `fixed in ${p.patched}`,
+          p.manifests.join(", "),
+        ]),
+  );
+  if (vulnerable.length > 0) lines.push("", "dependabot alerts:", ...table(vulnerable).map((line) => `  ${line}`));
+  const noUpdates = shown
+    .filter((s) => !isError(s.alerts) && s.alerts.state === "on" && s.alerts.securityUpdates === false)
+    .map((s) => s.repo);
+  if (noUpdates.length > 0) {
+    lines.push(
+      "",
+      `dependabot security updates off: ${noUpdates.join(", ")} (no pull request will bring the fixes; set github.security.dependabot_security_updates and run \`repokeeper github apply\`, or turn them on in the repository's settings)`,
+    );
+  }
   const failing = shown.flatMap((s) =>
     !isError(s.ci) && s.ci.state === "failure"
       ? s.ci.workflows.map((w) => `  ${s.repo}: ${w.name} ${w.conclusion} on ${w.date} ${w.url}`)

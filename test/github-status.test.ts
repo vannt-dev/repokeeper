@@ -139,10 +139,23 @@ describe("repokeeper github status", () => {
           ],
         }),
         [`${base}/dependabot/alerts`]: ok([
-          { security_advisory: { severity: "low" } },
-          { security_advisory: { severity: "critical" } },
-          { security_advisory: { severity: "low" } },
+          {
+            security_advisory: { severity: "low" },
+            security_vulnerability: { first_patched_version: null },
+            dependency: { package: { name: "left-pad", ecosystem: "npm" }, manifest_path: "package-lock.json" },
+          },
+          {
+            security_advisory: { severity: "critical" },
+            security_vulnerability: { first_patched_version: { identifier: "7.1.0" } },
+            dependency: { package: { name: "cross-spawn", ecosystem: "npm" }, manifest_path: "package-lock.json" },
+          },
+          {
+            security_advisory: { severity: "low" },
+            security_vulnerability: { first_patched_version: { identifier: "7.1.0" } },
+            dependency: { package: { name: "cross-spawn", ecosystem: "npm" }, manifest_path: "docs/package-lock.json" },
+          },
         ]),
+        [`${base}/automated-security-fixes`]: ok({ enabled: false, paused: false }),
         [`${base}/actions/workflows`]: ok({
           workflows: [
             { path: ".github/workflows/ci.yml", state: "active" },
@@ -177,6 +190,15 @@ describe("repokeeper github status", () => {
     expect(result.code).toBe(1);
     expect(result.out).toMatch(/^a\s+1\s+1 critical, 2 low\s+failed\s+0 since v1\.0\.0\s+-\s+-$/m);
     expect(result.out).toContain("  a#7  dependabot[bot]  checks failure  chore(deps): bump vite");
+    // the same package in two manifests is one line, at its worst severity, and the worst comes first
+    expect(result.out).toContain(
+      [
+        "dependabot alerts:",
+        "  a  critical  npm cross-spawn  fixed in 7.1.0    package-lock.json, docs/package-lock.json",
+        "  a  low       npm left-pad     no fixed release  package-lock.json",
+      ].join("\n"),
+    );
+    expect(result.out).toContain("dependabot security updates off: a (no pull request will bring the fixes;");
     expect(result.out).toContain("  a: CI failure on 2026-10-01 https://x/1");
     expect(result.out).toContain("0 of 1 repositories clean, 1 need attention");
   });
@@ -298,7 +320,8 @@ describe("repokeeper github status", () => {
     const report = JSON.parse(result.out);
     expect(report.owner).toBe("me");
     expect(report.clean).toBe(0);
-    expect(report.repositories[0].alerts).toEqual({ state: "on", total: 2, bySeverity: { high: 2 } });
+    // alerts that name no package are counted but not listed; the updates setting could not be read here
+    expect(report.repositories[0].alerts).toEqual({ state: "on", total: 2, bySeverity: { high: 2 }, packages: [] });
     expect(report.repositories[0].attention).toEqual(["dependabot alerts"]);
   });
 
