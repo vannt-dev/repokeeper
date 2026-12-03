@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/vannt-dev/repokeeper/compare/v0.23.0...v0.23.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cache-cleanup:** run on pull_request, which GitHub still starts ([#129](https://github.com/vannt-dev/repokeeper/issues/129)) ([e22c850](https://github.com/vannt-dev/repokeeper/commit/e22c850ec921fdd9c69d366c1d635694c574988a))
+
 ## [0.23.0](https://github.com/vannt-dev/repokeeper/compare/v0.22.0...v0.23.0) (2026-12-01)
 
 
