@@ -40,8 +40,8 @@ describe("cache cleanup module", () => {
     const out = keys(outputs);
     expect(out.name).toBe("cache cleanup");
     expect(out.on).toEqual({
-      // pull_request_target: a pull request from a fork gets a token that can delete caches too
-      pull_request_target: { types: ["closed"] },
+      // not pull_request_target, which GitHub blocks in public repositories unless a policy allows it
+      pull_request: { types: ["closed"] },
       schedule: [{ cron: "23 3 * * 0" }],
       workflow_dispatch: null,
     });
@@ -66,6 +66,9 @@ describe("cache cleanup module", () => {
     // per branch and kind of cache, a copy left unused for a day longer than the newest one goes
     expect(step.run).toContain("map(select(t < $newest - 86400))");
     expect(step.run).toContain('gh api -X DELETE "repos/$GH_REPO/actions/caches/$id"');
+    // a read-only token (a fork, Dependabot) is refused: the run stays green and says what it left
+    expect(step.run).toContain('echo "left $ref $key"');
+    expect(step.run).toContain("The weekly sweep deletes them.");
     // no third-party action: Dependabot has nothing to bump in a file repokeeper manages
     expect(JSON.stringify(job)).not.toContain('"uses"');
   });

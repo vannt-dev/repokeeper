@@ -1,9 +1,6 @@
 # Managed by repokeeper (https://github.com/vannt-dev/repokeeper). Edits are reported by `repokeeper check`. Keys and jobs you add yourself are left alone.
 
 rules:
-  dangerous-triggers:
-    ignore:
-      - cache-cleanup.yml
   dependabot-cooldown:
     ignore:
       - dependabot.yml

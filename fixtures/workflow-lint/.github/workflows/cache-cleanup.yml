@@ -2,7 +2,7 @@
 
 name: cache cleanup
 on:
-  pull_request_target:
+  pull_request:
     types:
       - closed
   schedule:
@@ -41,11 +41,17 @@ jobs:
                  | add // [])'
           fi
           jq -rs --argjson open "$open" "$filter | .[] | [.id, .size_in_bytes, .ref, .key] | @tsv" caches.json > delete.tsv
-          deleted=0; bytes=0
+          deleted=0; bytes=0; left=0
           while IFS=$'\t' read -r id size ref key; do
-            if gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" > /dev/null; then
+            if gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" > /dev/null 2>&1; then
               echo "deleted $ref $key"
               deleted=$((deleted + 1)); bytes=$((bytes + size))
+            else
+              echo "left $ref $key"
+              left=$((left + 1))
             fi
           done < delete.tsv
           echo "### Deleted $deleted caches, $((bytes / 1048576)) MB" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$left" -gt 0 ]; then
+            echo "$left left: this run's token may not delete them (a pull request from a fork or from Dependabot gets a read-only one). The weekly sweep deletes them." >> "$GITHUB_STEP_SUMMARY"
+          fi

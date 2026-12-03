@@ -136,14 +136,20 @@ else
        | add // [])'
 fi
 jq -rs --argjson open "$open" "$filter | .[] | [.id, .size_in_bytes, .ref, .key] | @tsv" caches.json > delete.tsv
-deleted=0; bytes=0
+deleted=0; bytes=0; left=0
 while IFS=$'\t' read -r id size ref key; do
-  if gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" > /dev/null; then
+  if gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" > /dev/null 2>&1; then
     echo "deleted $ref $key"
     deleted=$((deleted + 1)); bytes=$((bytes + size))
+  else
+    echo "left $ref $key"
+    left=$((left + 1))
   fi
 done < delete.tsv
 echo "### Deleted $deleted caches, $((bytes / 1048576)) MB" >> "$GITHUB_STEP_SUMMARY"
+if [ "$left" -gt 0 ]; then
+  echo "$left left: this run's token may not delete them (a pull request from a fork or from Dependabot gets a read-only one). The weekly sweep deletes them." >> "$GITHUB_STEP_SUMMARY"
+fi
 `;
 
 interface CodeqlLanguage {
@@ -462,9 +468,10 @@ export const githubPlatform: PlatformAdapter = {
     return [
       workflowKey("cache_cleanup", path, ["name"], "cache cleanup"),
       workflowKey("cache_cleanup", path, ["on"], {
-        // not pull_request: a pull request from a fork would get a token that cannot delete caches
-        pull_request_target: { types: ["closed"] },
-        // also catches the pull requests that closed before the workflow existed
+        // not pull_request_target: GitHub blocks it in public repositories unless a policy allows it
+        // (2 December 2026). A pull request from a fork or from Dependabot gets a read-only token here.
+        pull_request: { types: ["closed"] },
+        // also catches those, and the pull requests that closed before the workflow existed
         schedule: [{ cron: "23 3 * * 0" }],
         workflow_dispatch: null,
       }),
@@ -551,12 +558,6 @@ export const githubPlatform: PlatformAdapter = {
             // the callers follow a tag of the workflow repository (v0), which a release moves on purpose
             zizmorKey(["rules", "unpinned-uses", "config", "policies", `${origin.repo}/*`], "ref-pin"),
           ]),
-      ...(ctx.config.modules.cache_cleanup
-        ? [
-            // pull_request_target with nothing checked out: the job reads only the pull request number
-            zizmorKey(["rules", "dangerous-triggers", "ignore"], ["cache-cleanup.yml"]),
-          ]
-        : []),
       ...(depsSettings(ctx.config)?.tool === "dependabot"
         ? [
             // repokeeper writes the whole file; a cooldown would hold back every version update, a choice

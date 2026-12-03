@@ -70,9 +70,9 @@ describe("workflow lint module", () => {
       "rules.dependabot-cooldown.ignore": ["dependabot.yml"],
     });
 
-    // the cache cleanup's pull_request_target checks nothing out
+    // the cache cleanup runs on pull_request: nothing of it for zizmor to be told about
     const all = keys(workflowLintModule.outputs(on({ modules: { cache_cleanup: true, deps: false } })), ZIZMOR);
-    expect(all["rules.dangerous-triggers.ignore"]).toEqual(["cache-cleanup.yml"]);
+    expect(all).not.toHaveProperty("rules.dangerous-triggers.ignore");
     expect(all).not.toHaveProperty("rules.dependabot-cooldown.ignore");
   });
 
@@ -97,7 +97,6 @@ describe("workflow lint module", () => {
     expect(parse(await readFile(join(dir, ZIZMOR), "utf8"))).toEqual({
       rules: {
         "unpinned-uses": { config: { policies: { "vannt-dev/repokeeper/*": "ref-pin" } } },
-        "dangerous-triggers": { ignore: ["cache-cleanup.yml"] },
         "dependabot-cooldown": { ignore: ["dependabot.yml"] },
       },
     });
