@@ -210,9 +210,9 @@ ones still in use. Set `modules.cache_cleanup: true` and repokeeper writes
 `.github/workflows/cache-cleanup.yml`, which deletes the caches nothing will read again:
 
 - **When a pull request closes** (merged or not), the caches it saved. Only that pull request could read
-  them. The workflow runs on `pull_request_target`, so a pull request from a fork gets a token that can
-  delete them too. Nothing is checked out and no code from the pull request runs: the job reads only the
-  pull request number.
+  them. The workflow runs on `pull_request`. Nothing is checked out: the job reads only the pull request
+  number. A pull request from a fork or from Dependabot gets a read-only token, which may not delete a
+  cache: the run stays green, says how many it left, and the weekly sweep deletes them.
 - **Once a week** (Sunday 03:23 UTC, or when you start it by hand), a sweep:
   - deletes the caches of every closed pull request, including ones that closed before the workflow
     existed;
@@ -228,6 +228,11 @@ summary.
 The switch is off unless you ask for it, and no preset turns it on: it deletes things, so you decide.
 It is for GitHub only. On GitLab it writes nothing, because GitLab has no Actions caches: a runner keeps
 its own cache and expires it there. It needs repokeeper 0.11.0 or newer.
+
+Up to repokeeper 0.23.0 the workflow ran on `pull_request_target`. Since 2 December 2026 GitHub blocks
+that event in public repositories unless an Actions policy allows it, and each run on a closed pull
+request ended as a startup failure. `repokeeper update` with a newer version rewrites the trigger and
+takes the `dangerous-triggers` line for this file out of `.github/zizmor.yml`.
 
 ## Dependency updates
 
@@ -417,7 +422,6 @@ file it writes itself:
 | Setting | Why |
 | --- | --- |
 | `unpinned-uses` policy `vannt-dev/repokeeper/*: ref-pin` | The callers follow the `v0` tag of the workflow repository, which a repokeeper release moves on purpose. A mirror (`github.workflows.source`) gets its own name here; local copies need nothing. |
-| `dangerous-triggers` ignores `cache-cleanup.yml` | Only with `modules.cache_cleanup`. It runs on `pull_request_target` but checks nothing out (see [Cache cleanup](#cache-cleanup)). |
 | `dependabot-cooldown` ignores `dependabot.yml` | Only with `modules.deps` and Dependabot. repokeeper writes the whole file, and a cooldown would hold back every version update, which is the repository's choice. Security updates are not held back either way. |
 
 Add rules of your own next to these: repokeeper manages only its own keys. Every file repokeeper writes
