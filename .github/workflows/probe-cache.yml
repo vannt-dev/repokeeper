@@ -1,0 +1,17 @@
+name: probe cache
+# Temporary: saves one cache under this pull request so that the cache cleanup has something to delete.
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: mkdir probe && date > probe/stamp
+      - uses: actions/cache/save@v4
+        with:
+          path: probe
+          key: probe-${{ github.run_id }}
