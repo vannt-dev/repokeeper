@@ -41,6 +41,11 @@ export interface GithubSettings {
      * that uploads assets to a published release breaks: create a draft, upload, then publish.
      */
     immutable_releases?: boolean;
+    /**
+     * Lets anyone report a vulnerability to the maintainers privately, from the Security tab.
+     * GitHub offers it on public repositories; a private one is left as it is, with a warning.
+     */
+    private_vulnerability_reporting?: boolean;
   };
   /**
    * The repository's autolink references, the whole set: one not listed is removed, and an empty
@@ -429,6 +434,36 @@ export async function planGithub(
           expect2xx(response, "setting security.immutable_releases", repo);
         },
       });
+    }
+  }
+
+  const reporting = settings.security?.private_vulnerability_reporting;
+  if (reporting !== undefined) {
+    if (current.private === true || (current.visibility !== undefined && current.visibility !== "public")) {
+      // GitHub answers 404 for a private repository; nothing to read or write there
+      options.warn?.(
+        `security.private_vulnerability_reporting: ${repo} is ${String(current.visibility ?? "private")}, and GitHub ` +
+          "offers private vulnerability reporting on public repositories only; left as it is",
+      );
+    } else {
+      const response = await get("/private-vulnerability-reporting", "reading private vulnerability reporting");
+      const have = (response.data as { enabled?: boolean } | null)?.enabled === true;
+      if (have !== reporting) {
+        changes.push({
+          setting: "security.private_vulnerability_reporting",
+          from: show(have),
+          to: show(reporting),
+          apply: async () => {
+            const what = "setting security.private_vulnerability_reporting";
+            const response = await api.request(reporting ? "PUT" : "DELETE", `${base}/private-vulnerability-reporting`);
+            if (response.status === 422) {
+              const message = (response.data as { message?: string } | null)?.message ?? "HTTP 422";
+              throw new ApiError(`${what} failed: ${message} (GitHub offers it on public repositories only)`);
+            }
+            expect2xx(response, what, repo);
+          },
+        });
+      }
     }
   }
 

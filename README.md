@@ -90,7 +90,8 @@ These switches are in no preset:
   the default branch and once a week, for the languages of your stacks (GitHub only; see
   [CI and releases](docs/ci-and-releases.md#code-scanning)). Secret scanning is a setting of the
   repository: `github.security.secret_scanning`, applied by `repokeeper github apply`
-  ([GitHub settings](docs/github-settings.md)).
+  ([GitHub settings](docs/github-settings.md)), as is private vulnerability reporting
+  (`github.security.private_vulnerability_reporting`).
 - `modules.cache_cleanup: true` adds a workflow that deletes the Actions caches nothing will read
   again: a pull request's caches when it closes, and in a weekly sweep the caches of closed pull
   requests and the older copies of a cache that a newer run saved again (GitHub only; see
@@ -213,7 +214,7 @@ own repository). A repository that cannot be read, or hits the rate limit, is re
 | [CI and releases](docs/ci-and-releases.md) | The workflows repokeeper writes, pinning or mirroring the reusable workflows, `repokeeper eject`, script and Dockerfile linting, release-please, publishing to npm and PyPI, the drift check, update pull requests, code scanning, cache cleanup, Dependabot auto-merge, workflow lint |
 | [Shared settings](docs/shared-config.md) | `extends`: inheriting settings from an organisation and a group file, by path or from GitHub; how the files merge |
 | [Monorepos](docs/monorepos.md) | Stacks in folders: `stack_options.<stack>.directory`, what runs where, the limits |
-| [GitHub settings](docs/github-settings.md) | `repokeeper github apply`: description, topics, merge settings and auto-merge, security, immutable releases, autolinks, branch protection, Copilot code review |
+| [GitHub settings](docs/github-settings.md) | `repokeeper github apply`: description, topics, merge settings and auto-merge, security, private vulnerability reporting, immutable releases, autolinks, branch protection, Copilot code review |
 | [GitLab](docs/gitlab.md) | What differs on GitLab, the image each stack's job runs in, how releases write the version, the two jobs that need a token, and `repokeeper gitlab apply`: merge settings, branch protection, the Renovate schedule |
 
 ## Pilots

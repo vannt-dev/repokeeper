@@ -115,6 +115,7 @@ export const configSchema = {
             secret_scanning: flag,
             secret_scanning_push_protection: flag,
             immutable_releases: flag,
+            private_vulnerability_reporting: flag,
           },
         },
         // the repository's whole set of autolink references; GitHub puts the reference at <num>
