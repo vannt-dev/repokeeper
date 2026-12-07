@@ -76,6 +76,11 @@ export interface GithubSettings {
         copilot_review?: boolean | CopilotReview;
       }
     | false;
+  /**
+   * The `repokeeper-tags` ruleset: release tags cannot be deleted or moved by a force push; creating
+   * one stays allowed. `true` covers `v*.*.*`, `tags` other patterns; false removes it.
+   */
+  protect_tags?: boolean | { tags?: string[] };
 }
 
 export interface CopilotReview {
@@ -120,6 +125,14 @@ export interface Change {
 }
 
 export const RULESET_NAME = "repokeeper";
+export const TAG_RULESET_NAME = "repokeeper-tags";
+/**
+ * Release tags such as v1.2.3. A moving major tag (v1), which some release workflows force-push on
+ * each release, is not matched.
+ */
+export const DEFAULT_RELEASE_TAGS = ["v*.*.*"];
+/** The rules of the tag ruleset; any other rule in it is kept as it is. */
+const TAG_RULES = ["deletion", "non_fast_forward"] as const;
 
 function expect2xx(response: ApiResponse, what: string, repo: string): ApiResponse {
   if (response.status < 400) return response;
@@ -304,6 +317,24 @@ export interface PlanOptions {
    */
   workflows?: string[];
   warn?: (message: string) => void;
+}
+
+const tagRef = (tag: string) => (tag.startsWith("refs/") ? tag : `refs/tags/${tag}`);
+
+function describeTagRules(rules: Rule[] | null, include: string[]): string {
+  if (rules === null) return "(none)";
+  const has = (type: string) => rules.some((r) => r.type === type);
+  const tags = include.map((ref) => ref.replace(/^refs\/tags\//, "")).join(", ") || "(no tags)";
+  return `${has("deletion") ? "no deletion" : "deletion allowed"}, ${
+    has("non_fast_forward") ? "no force update" : "force update allowed"
+  }; on ${tags}`;
+}
+
+interface RulesetDetail {
+  enforcement?: string;
+  conditions?: { ref_name?: { include?: string[]; exclude?: string[] } };
+  rules?: Rule[];
+  bypass_actors?: unknown[];
 }
 
 /** Reads the repository's current settings and lists what differs from `settings`. Reads only. */
@@ -502,19 +533,20 @@ export async function planGithub(
     }
   }
 
+  // read once, and only when a ruleset is managed
+  let rulesets: { id: number; name: string; target?: string }[] | undefined;
+  const listRulesets = async () => {
+    rulesets ??= (await get("/rulesets?includes_parents=false", "reading rulesets")).data as NonNullable<
+      typeof rulesets
+    >;
+    return rulesets;
+  };
+
   if (settings.protect !== undefined) {
-    const list = (await get("/rulesets?includes_parents=false", "reading rulesets")).data as {
-      id: number;
-      name: string;
-    }[];
-    const existing = list.find((r) => r.name === RULESET_NAME);
+    const list = await listRulesets();
+    const existing = list.find((r) => r.name === RULESET_NAME && r.target !== "tag");
     const detail = existing
-      ? ((await get(`/rulesets/${existing.id}`, "reading the repokeeper ruleset")).data as {
-          enforcement?: string;
-          conditions?: { ref_name?: { include?: string[]; exclude?: string[] } };
-          rules?: Rule[];
-          bypass_actors?: unknown[];
-        })
+      ? ((await get(`/rulesets/${existing.id}`, "reading the repokeeper ruleset")).data as RulesetDetail)
       : null;
     const have = detail ? summarize(detail.rules ?? []) : null;
     const haveBranches = detail?.conditions?.ref_name?.include ?? [];
@@ -581,6 +613,60 @@ export async function planGithub(
                 `${repo}; remove protect.copilot_review or set it to false to stop proposing it`,
             );
           },
+        });
+      }
+    }
+  }
+
+  if (settings.protect_tags !== undefined) {
+    const existing = (await listRulesets()).find((r) => r.name === TAG_RULESET_NAME && r.target === "tag");
+    const detail = existing
+      ? ((await get(`/rulesets/${existing.id}`, "reading the repokeeper-tags ruleset")).data as RulesetDetail)
+      : null;
+    const haveRules = detail ? (detail.rules ?? []) : null;
+    const haveTags = detail?.conditions?.ref_name?.include ?? [];
+    if (settings.protect_tags === false) {
+      if (existing) {
+        changes.push({
+          setting: "protect_tags",
+          from: describeTagRules(haveRules, haveTags),
+          to: "(none)",
+          apply: () => send("DELETE", `/rulesets/${existing.id}`, "removing the repokeeper-tags ruleset"),
+        });
+      }
+    } else {
+      const patterns =
+        (settings.protect_tags === true ? undefined : settings.protect_tags.tags) ?? DEFAULT_RELEASE_TAGS;
+      const tags = [...new Set(patterns.map(tagRef))];
+      const managed = new Set<string>(TAG_RULES);
+      // never a creation rule: release-please and tag pushes create the tags
+      const rules: Rule[] = [
+        ...TAG_RULES.map((type) => ({ type })),
+        ...(haveRules ?? []).filter((r) => !managed.has(r.type)),
+      ];
+      const upToDate =
+        haveRules !== null &&
+        TAG_RULES.every((type) => haveRules.some((r) => r.type === type)) &&
+        detail?.enforcement === "active" &&
+        JSON.stringify([...haveTags].sort()) === JSON.stringify([...tags].sort());
+      if (!upToDate) {
+        const body = {
+          name: TAG_RULESET_NAME,
+          target: "tag",
+          enforcement: "active",
+          conditions: { ref_name: { include: tags, exclude: detail?.conditions?.ref_name?.exclude ?? [] } },
+          rules,
+          // who may bypass it is the repository's own business
+          ...(detail?.bypass_actors !== undefined ? { bypass_actors: detail.bypass_actors } : {}),
+        };
+        const [method, path, what] = existing
+          ? (["PUT", `/rulesets/${existing.id}`, "updating the repokeeper-tags ruleset"] as const)
+          : (["POST", "/rulesets", "creating the repokeeper-tags ruleset"] as const);
+        changes.push({
+          setting: "protect_tags",
+          from: describeTagRules(haveRules, haveTags),
+          to: describeTagRules(rules, tags),
+          apply: () => send(method, path, what, body),
         });
       }
     }

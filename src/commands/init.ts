@@ -130,7 +130,7 @@ export async function initCommand(root: string, options: CommandOptions, io: Io)
 
 /** Settings of the repository itself are only recorded by `init`; this names the command that sets them. */
 function printApplyStep(config: RepokeeperConfig, io: Io): void {
-  if (config.github?.protect || config.github?.security) {
+  if (config.github?.protect || config.github?.protect_tags || config.github?.security) {
     io.out("next: run `repokeeper github apply` to put the branch protection and security settings in place");
   }
   if (config.gitlab?.protect || config.gitlab?.merge) {

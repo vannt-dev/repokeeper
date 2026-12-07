@@ -179,6 +179,19 @@ export const configSchema = {
             },
           ],
         },
+        // the repokeeper-tags ruleset: release tags cannot be deleted or force-updated
+        protect_tags: {
+          anyOf: [
+            flag,
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                tags: { type: "array", minItems: 1, uniqueItems: true, items: { type: "string", minLength: 1 } },
+              },
+            },
+          ],
+        },
       },
     },
     gitlab: {
