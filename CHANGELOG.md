@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/vannt-dev/repokeeper/compare/v0.23.1...v0.24.0) (2026-12-07)
+
+
+### Features
+
+* **github:** private vulnerability reporting setting ([#134](https://github.com/vannt-dev/repokeeper/issues/134)) ([1e97881](https://github.com/vannt-dev/repokeeper/commit/1e97881c43f5f7b3fa81359cca410a8e09c8b4da))
+* **github:** protect release tags with a repokeeper-tags ruleset ([#136](https://github.com/vannt-dev/repokeeper/issues/136)) ([89926bd](https://github.com/vannt-dev/repokeeper/commit/89926bd1428286978dd239e267edbbf1f80a2815))
+
 ## [0.23.1](https://github.com/vannt-dev/repokeeper/compare/v0.23.0...v0.23.1) (2026-12-03)
 
 
