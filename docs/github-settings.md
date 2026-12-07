@@ -14,6 +14,7 @@ github:
     secret_scanning: true                     # GitHub's scan for committed credentials
     secret_scanning_push_protection: true     # refuse a push that contains one; needs secret_scanning
     immutable_releases: true                  # lock a release's assets and tag once published; see below
+    private_vulnerability_reporting: true     # let anyone report a vulnerability privately; public only
   autolinks:                # the whole set: one not listed is removed
     - { key_prefix: TICKET-, url_template: "https://tickets.example.com/<num>" }
     - { key_prefix: PR-, url_template: "https://example.com/pr/<num>", is_alphanumeric: false }
@@ -48,6 +49,14 @@ Secret scanning and push protection are free on a public repository, where GitHu
 on already. A private repository needs GitHub Secret Protection; without it GitHub refuses the change
 and `github apply` reports its answer. Code scanning is not a setting here but a workflow: see
 `modules.security` in [CI and releases](ci-and-releases.md#code-scanning).
+
+`security.private_vulnerability_reporting: true` turns on GitHub's
+[private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository):
+anyone can report a vulnerability to the maintainers from the repository's Security tab, in
+private, instead of in a public issue. `false` turns it off; left out, it stays as it is. GitHub
+offers it on public repositories only: on a private or internal repository `github apply` changes
+nothing and prints a warning. GitLab has no such project setting, so the `gitlab:` section has no
+equivalent; point reporters at a confidential issue from `SECURITY.md` instead.
 
 ## Immutable releases
 
