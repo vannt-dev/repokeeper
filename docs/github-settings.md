@@ -26,6 +26,7 @@ github:
     branches: [main, develop]        # left out: the default branch
     allow_force_push: false
     copilot_review: true             # ask Copilot to review each pull request; off unless written, see below
+  protect_tags: true        # a tag ruleset named "repokeeper-tags" for release tags; off unless written, see below
 ```
 
 With `modules.ci` on, `required_checks` defaults to `["CI result"]`: the last job of the generated
@@ -116,6 +117,29 @@ licence) and AI credits left. It may accept the rule on an account without Copil
 request nothing. If GitHub refuses the rule, `github apply` writes the rest of the ruleset without
 it (keeping the Copilot rule it had before, if any), prints GitHub's answer as a warning and goes
 on. It then proposes the rule again on each run, until you remove the key or set it to `false`.
+
+## Release tags
+
+`protect_tags: true` writes a second ruleset, `repokeeper-tags`, that targets tags: a release tag
+such as `v1.2.3` cannot be deleted, and a force push cannot move it to another commit. Creating a
+tag stays allowed, so release-please and a tag push from a release job work as before. This is what
+the [OpenSSF Scorecard](https://scorecard.dev/) recommends for release tags. It is off unless you
+write the key; no preset writes it.
+
+```yaml
+github:
+  protect_tags:
+    tags: ["v*.*.*", "cli-v*"]   # tag name patterns; left out: v*.*.*
+```
+
+`true` covers `v*.*.*`. That pattern leaves out a moving major tag such as `v1`, which some
+release workflows (GitHub Actions published from the repository) force-push on every release;
+write `tags: ["v*"]` to protect those too, once nothing moves them. A pattern that starts with
+`refs/` is taken as written. `false` removes the ruleset.
+
+Like the branch ruleset, `github apply` keeps the rules it does not manage, the excluded tags and
+who may bypass the ruleset, so an admin you add to the bypass list can still delete a tag by hand.
+Tag rulesets need what branch rulesets need: a public repository, or a paid plan for a private one.
 
 ---
 
