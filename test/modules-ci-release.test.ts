@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -97,6 +98,58 @@ describe("ci module", () => {
     await syncOnce(root, ciModule.outputs(makeContext()));
     const text = await readFile(join(root, ".github/workflows/ci.yml"), "utf8");
     expect(Object.keys(parse(text))).toEqual(["name", "on", "permissions", "concurrency", "jobs"]);
+  });
+});
+
+describe("CI result job", () => {
+  const job = keys(ciModule.outputs(makeContext()))["jobs.result"] as {
+    name: string;
+    if: string;
+    needs: string[];
+    steps: { env: Record<string, string>; run: string }[];
+  };
+  const script = job.steps[0]?.run ?? "";
+  // GitHub runs a step with no shell named as `bash -e`. On Windows `bash` may be missing or the WSL stub.
+  const bashWorks = spawnSync("bash", ["-c", "echo ok"], { encoding: "utf8" }).stdout?.trim() === "ok";
+  const gate = (results: string) =>
+    spawnSync("bash", ["-e", "-c", script], { encoding: "utf8", env: { ...process.env, RESULTS: results } });
+
+  it("waits for every job, even when one failed, and joins their results", () => {
+    expect(job.name).toBe("CI result");
+    expect(job.if).toBe("always()");
+    expect(job.needs).toEqual(["node", "commits"]);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression
+    expect(job.steps[0]?.env).toEqual({ RESULTS: "${{ join(needs.*.result, ' ') }}" });
+  });
+
+  it("names only the results that pass, so a result it does not know fails", () => {
+    expect(script).toContain("success | skipped");
+    expect(script).not.toContain("failure");
+  });
+
+  it.skipIf(process.platform === "win32" && !bashWorks)("passes when every job succeeded or was skipped", () => {
+    for (const results of ["success", "success skipped", "skipped skipped"]) {
+      const run = gate(results);
+      expect(run.status, `${results}: ${run.stdout}${run.stderr}`).toBe(0);
+    }
+  });
+
+  it.skipIf(process.platform === "win32" && !bashWorks)("fails on any other result and names it", () => {
+    for (const bad of ["failure", "cancelled", "abandoned", "neutral"]) {
+      for (const results of [bad, `success ${bad}`, `${bad} skipped`]) {
+        const run = gate(results);
+        expect(run.status, results).toBe(1);
+        expect(run.stdout).toContain(`::error::a job ended as "${bad}"`);
+      }
+    }
+  });
+
+  it.skipIf(process.platform === "win32" && !bashWorks)("fails when no job reported a result", () => {
+    for (const results of ["", "  "]) {
+      const run = gate(results);
+      expect(run.status, JSON.stringify(results)).toBe(1);
+      expect(run.stdout).toContain("::error::no job reported a result");
+    }
   });
 });
 

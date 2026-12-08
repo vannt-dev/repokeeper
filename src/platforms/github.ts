@@ -751,10 +751,11 @@ function publishJob(stack: ResolvedStack, registry: Registry): Record<string, un
 }
 
 /**
- * The one check a ruleset needs to require: it waits for every job of the run and fails when one failed
- * or was cancelled. A skipped job passes, as a docs-only pull request skips the stack jobs. It runs
- * even then (`always()`): a required check that never reports keeps the pull request waiting. The
- * `changes` job is not among `needs`, since its failure never skips a test.
+ * The one check a ruleset needs to require: it waits for every job of the run and passes only when
+ * each one succeeded or was skipped (a docs-only pull request skips the stack jobs). Any other result
+ * fails it: failure, cancelled, a job that never got a runner (`abandoned`) or a result GitHub adds
+ * later. It runs even then (`always()`): a required check that never reports keeps the pull request
+ * waiting. The `changes` job is not among `needs`, since its failure never skips a test.
  */
 function ciResultJob(needs: string[]): Record<string, unknown> {
   return {
@@ -770,9 +771,22 @@ function ciResultJob(needs: string[]): Record<string, unknown> {
         env: { RESULTS: "${{ join(needs.*.result, ' ') }}" },
         run: [
           'echo "job results: $RESULTS"',
-          'case " $RESULTS " in',
-          '  *" failure "*|*" cancelled "*) exit 1 ;;',
-          "esac",
+          'read -ra results <<< "$RESULTS"',
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: a bash array length, not a JS template
+          'if [ "${#results[@]}" -eq 0 ]; then',
+          '  echo "::error::no job reported a result"',
+          "  exit 1",
+          "fi",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: a bash array, not a JS template
+          'for result in "${results[@]}"; do',
+          '  case "$result" in',
+          "    success | skipped) ;;",
+          "    *)",
+          '      echo "::error::a job ended as \\"$result\\": every job must succeed or be skipped"',
+          "      exit 1",
+          "      ;;",
+          "  esac",
+          "done",
           "",
         ].join("\n"),
       },
