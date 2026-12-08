@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/vannt-dev/repokeeper/compare/v0.24.0...v0.25.0) (2026-12-08)
+
+
+### Features
+
+* **scorecard:** opt-in OpenSSF Scorecard workflow for public GitHub repositories ([#137](https://github.com/vannt-dev/repokeeper/issues/137)) ([e25bad5](https://github.com/vannt-dev/repokeeper/commit/e25bad53a3e21722ff42cfcd75139455e971bc50))
+
+
+### Bug Fixes
+
+* **ci:** pass the CI result check only when every job succeeded or was skipped ([#139](https://github.com/vannt-dev/repokeeper/issues/139)) ([5f26273](https://github.com/vannt-dev/repokeeper/commit/5f262735d7f7d7d5ee8f0a36d1a6bbc6b9c50906))
+
 ## [0.24.0](https://github.com/vannt-dev/repokeeper/compare/v0.23.1...v0.24.0) (2026-12-07)
 
 
