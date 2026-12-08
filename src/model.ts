@@ -1,4 +1,5 @@
 import type { PlatformId, RepokeeperConfig, StackId } from "./config/types.js";
+import type { Visibility } from "./github/visibility.js";
 import type { CommentStyle } from "./sync/block.js";
 
 export const MANAGED_HEADER =
@@ -142,6 +143,11 @@ export interface RepoInfo {
   host?: string | null;
   /** Version of the latest `vX.Y.Z` tag; seeds the release manifest when the stack has no version of its own. */
   releasedVersion?: string | null;
+  /**
+   * Whether GitHub shows the repository to everyone, read only for a module that needs to know
+   * (`modules.scorecard`): absent when not read, null when GitHub could not be asked.
+   */
+  visibility?: Visibility | null;
 }
 
 export interface PlatformAdapter {
@@ -170,6 +176,8 @@ export interface PlatformAdapter {
   registryPublish(ctx: ModuleContext, stack: ResolvedStack, registry: "npm" | "pypi"): Output[];
   /** A workflow that checks the CI workflows themselves (actionlint, zizmor); empty where the platform has none. */
   workflowLint(ctx: ModuleContext): Output[];
+  /** A workflow that runs the OpenSSF Scorecard and publishes its results; empty where the platform has none. */
+  scorecard(ctx: ModuleContext): Output[];
   /** release-please configuration, its manifest and the caller release workflow. `directory` is the released stack's folder. */
   releaseAutomation(ctx: ModuleContext, release: ReleaseInfo, directory?: string): Output[];
 }

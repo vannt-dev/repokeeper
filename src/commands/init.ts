@@ -96,8 +96,11 @@ export async function initCommand(root: string, options: CommandOptions, io: Io)
   if (branch && branch !== "main") defaults[platform] = { default_branch: branch };
   const preset = options.preset ?? "standard";
   let config = applyPreset(defaults, preset);
+  // the visibility, once read for one candidate, holds for the others
+  let known = repo;
   const plan = async (candidate: RepokeeperConfig) => {
-    const ctx = await buildContext(root, candidate, repo);
+    const ctx = await buildContext(root, candidate, known, io.githubApi);
+    known = ctx.repo;
     return { ctx, outputs: planOutputs(ctx) };
   };
   if (options.interactive && confirm !== undefined) {
@@ -160,7 +163,7 @@ async function initFromConfig(root: string, options: CommandOptions, io: Io): Pr
   const config = await loadConfig(root, io.githubApi);
   assertSupportedStandard(config.standard);
   io.out(`using the ${CONFIG_FILE} that is already here`);
-  const ctx = await buildContext(root, { ...config, standard: STANDARD_VERSION });
+  const ctx = await buildContext(root, { ...config, standard: STANDARD_VERSION }, undefined, io.githubApi);
   const adopt = options.adoptAll ? ("all" as const) : new Set(options.adopt);
   const result = await computeSync(root, planOutputs(ctx), null, { adopt, accept: new Set() });
   if (!options.dryRun) await guardUncommitted(root, result, options.force);
@@ -190,7 +193,7 @@ async function initFromConfig(root: string, options: CommandOptions, io: Io): Pr
 /** Records the current content of every planned output as repokeeper's own, rebuilding a lost or corrupt lock. */
 async function relock(root: string, options: CommandOptions, io: Io): Promise<number> {
   const config = await loadConfig(root, io.githubApi);
-  const ctx = await buildContext(root, config);
+  const ctx = await buildContext(root, config, undefined, io.githubApi);
   const lock: Lock = { lockVersion: 1, standard: config.standard, entries: [] };
   for (const output of planOutputs(ctx)) {
     const current = await readCurrent(root, targetOf(output));

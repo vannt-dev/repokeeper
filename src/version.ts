@@ -24,7 +24,7 @@ export const TOOL_VERSIONS = {
 } as const;
 
 /**
- * Actions used by jobs written straight into a repository's own workflows (the publish job), pinned by
+ * Actions used by jobs written straight into a repository's own workflows (the publish and Scorecard jobs), pinned by
  * commit. `repokeeper update` moves them while the key is as it wrote it; a newer commit of the same
  * action, from Dependabot, is not drift. They move with the same actions in the reusable workflows
  * here, which a test holds them to.
@@ -37,6 +37,17 @@ export const ACTION_PINS = {
     action: "pypa/gh-action-pypi-publish",
     sha: "7245906fb61fa33a13554f9d5fb856fe61758086",
     version: "v1.14.3",
+  },
+  scorecard: {
+    action: "ossf/scorecard-action",
+    sha: "23f22cd43608bae7a1f1fa2603d7314dee9538a5",
+    version: "v2.6.0",
+  },
+  // the same commit as the CodeQL steps of codeql.yml
+  uploadSarif: {
+    action: "github/codeql-action/upload-sarif",
+    sha: "915412ff23e8b7659517e607487dbeae018f2934",
+    version: "v4.39.5",
   },
 } as const;
 

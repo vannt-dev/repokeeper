@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parseDocument } from "yaml";
 import { run } from "../src/cli.js";
 import { PACKAGE_VERSION } from "../src/version.js";
-import { capture, tempDir } from "./helpers.js";
+import { capture, publicRepoApi, tempDir } from "./helpers.js";
 
 /**
  * fixtures/workflow-lint holds the .github folder repokeeper writes with every module on, for every stack
@@ -15,7 +15,8 @@ import { capture, tempDir } from "./helpers.js";
  * REPOKEEPER_UPDATE_FIXTURE=1 npx vitest run test/workflow-lint-fixture.test.ts writes it again.
  *
  * The node stack is at the root, where the publish job is written. repokeeper's own version, which the
- * drift check names, is written as 0.0.0, so a release does not change the folder.
+ * drift check names, is written as 0.0.0, so a release does not change the folder. The repository is
+ * public to a fake GitHub, so the Scorecard workflow is written and linted too.
  */
 const FIXTURES = fileURLToPath(new URL("../fixtures/", import.meta.url));
 const TARGET = join(FIXTURES, "workflow-lint");
@@ -33,7 +34,16 @@ const STACKS = [
   "ruby:ruby",
   "docker:docker",
 ];
-const OPT_IN = ["drift", "autoupdate", "security", "cache_cleanup", "automerge", "publish", "workflow_lint"];
+const OPT_IN = [
+  "drift",
+  "autoupdate",
+  "security",
+  "cache_cleanup",
+  "automerge",
+  "publish",
+  "workflow_lint",
+  "scorecard",
+];
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" });
 
@@ -63,7 +73,7 @@ async function generate(): Promise<Map<string, string>> {
   // init leaves files with changes alone, package.json at the root among them
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "chore: fixtures");
-  const quiet = () => capture(dir).io;
+  const quiet = () => ({ ...capture(dir).io, githubApi: publicRepoApi() });
   expect(await run(["init", "--preset", "strict", ...STACKS.flatMap((s) => ["--stack", s])], quiet())).toBe(0);
   const doc = parseDocument(await readFile(join(dir, ".repokeeper.yml"), "utf8"));
   for (const id of OPT_IN) doc.setIn(["modules", id], true);
@@ -91,6 +101,7 @@ describe("the workflow lint fixture", () => {
         "workflows/cache-cleanup.yml",
         "workflows/automerge.yml",
         "workflows/workflow-lint.yml",
+        "workflows/scorecard.yml",
       ]),
     );
     // the publish job, written for a node package at the root

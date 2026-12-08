@@ -13,6 +13,7 @@ import type { SyncResult } from "../sync/sync.js";
 import { TOOL_VERSIONS } from "../version.js";
 
 const AUTOMERGE_WORKFLOW = ".github/workflows/automerge.yml";
+const SCORECARD_WORKFLOW = ".github/workflows/scorecard.yml";
 
 /** What to enter on the registry once, so that it takes the release workflow's word for who publishes. */
 function trustedPublisherStep(ctx: ModuleContext, registry: Registry): string {
@@ -139,6 +140,14 @@ export async function nextSteps(root: string, ctx: ModuleContext, result: SyncRe
       "code scanning is free on a public repository; on a private one, turn on GitHub Code Security, or the security workflow fails when it uploads its results",
     );
   }
+  const { owner, name } = ctx.repo;
+  if (owner && result.decisions.some((d) => d.output.path === SCORECARD_WORKFLOW && d.action === "create")) {
+    // repokeeper does not manage the README; the badge shows once results have been published
+    const project = `github.com/${owner}/${name}`;
+    steps.push(
+      `add the OpenSSF Scorecard badge to README.md once the first run on the default branch has published results: [![OpenSSF Scorecard](https://api.scorecard.dev/projects/${project}/badge)](https://scorecard.dev/viewer/?uri=${project})`,
+    );
+  }
   if (result.decisions.some((d) => d.output.path === AUTOMERGE_WORKFLOW && d.action === "create")) {
     steps.push(
       "run `repokeeper github apply` to allow auto-merge; Dependabot's updates then merge once the checks and reviews the default branch requires have passed, and not at all while it requires none",
@@ -201,6 +210,22 @@ export async function printWarnings(root: string, ctx: ModuleContext, io: Io): P
     io.out(
       "note: modules.workflow_lint writes nothing on gitlab; actionlint and zizmor read GitHub Actions workflows, and GitLab checks .gitlab-ci.yml itself",
     );
+  }
+  if (ctx.config.modules.scorecard) {
+    const slug = `${ctx.repo.owner}/${ctx.repo.name}`;
+    if (ctx.platform.id === "gitlab") {
+      io.out(
+        "note: modules.scorecard writes nothing on gitlab; the OpenSSF Scorecard action runs on GitHub Actions and publishes results of public GitHub repositories",
+      );
+    } else if (ctx.repo.visibility === null) {
+      io.out(
+        `note: modules.scorecard: could not ask GitHub whether ${slug} is public; the workflow is written, and its job skips itself on a private repository`,
+      );
+    } else if (ctx.repo.visibility && ctx.repo.visibility !== "public") {
+      io.out(
+        `note: modules.scorecard writes nothing: GitHub does not show ${slug} to everyone (it is private, internal or not on GitHub yet), and Scorecard publishes results of public repositories only`,
+      );
+    }
   }
   if (ctx.platform.id === "gitlab" && ctx.config.modules.automerge) {
     io.out("note: modules.automerge writes nothing on gitlab; Renovate's own automerge setting does that work there");

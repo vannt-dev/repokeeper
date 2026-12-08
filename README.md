@@ -109,6 +109,11 @@ These switches are in no preset:
   [zizmor](https://docs.zizmor.sh/) for security problems such as unpinned actions or template
   injection. What repokeeper writes passes both; workflows of your own may need fixes first (GitHub
   only; see [CI and releases](docs/ci-and-releases.md#workflow-lint)).
+- `modules.scorecard: true` adds a workflow that runs the [OpenSSF Scorecard](https://scorecard.dev/)
+  on each push to the default branch and weekly, shows its findings as code scanning alerts, and
+  publishes the score for a README badge, whose Markdown repokeeper prints. Public GitHub repositories
+  only: for a private one it writes nothing and says so (see
+  [CI and releases](docs/ci-and-releases.md#openssf-scorecard)).
 
 `modules.deps` writes `.github/dependabot.yml` on GitHub. Write it as
 `deps: { tool: renovate, extends: ["github>my-org/renovate-config"] }` for a `renovate.json` instead,

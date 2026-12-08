@@ -65,6 +65,11 @@ export interface ModulesConfig {
   publish: boolean;
   /** A workflow that checks the GitHub Actions workflows with actionlint and zizmor; off unless asked for. */
   workflow_lint: boolean;
+  /**
+   * A workflow that runs the OpenSSF Scorecard and publishes its results, for the badge; off unless asked
+   * for. GitHub only, and only for a public repository.
+   */
+  scorecard: boolean;
   health: HealthConfig | false;
 }
 
@@ -123,6 +128,7 @@ export function defaultConfig(input: {
       automerge: false,
       publish: false,
       workflow_lint: false,
+      scorecard: false,
       health: { license: "MIT", copyright: input.copyright, contact: input.contact, codeowners: input.codeowners },
     },
     owned: [],

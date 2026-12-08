@@ -28,6 +28,15 @@ export async function resolveToken(env: NodeJS.ProcessEnv = process.env): Promis
   throw new ApiError("no GitHub token: set GITHUB_TOKEN or sign in with `gh auth login`");
 }
 
+/** A client with the token of the environment, or without one: a public repository is read either way. */
+export async function readApi(): Promise<GitHubApi> {
+  try {
+    return restApi(await resolveToken());
+  } catch {
+    return restApi(undefined);
+  }
+}
+
 /** A client of the REST API; without a token it reads public repositories only, at a lower rate limit. */
 export function restApi(token: string | undefined, base = "https://api.github.com"): GitHubApi {
   return {

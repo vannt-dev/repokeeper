@@ -442,6 +442,49 @@ What to know before switching it on:
 
 It needs repokeeper 0.17.0 or newer.
 
+## OpenSSF Scorecard
+
+Set `modules.scorecard: true` and repokeeper writes `.github/workflows/scorecard.yml`, which runs the
+[OpenSSF Scorecard](https://scorecard.dev/) on the repository: branch protection, pinned dependencies,
+token permissions, code review, signed releases and a dozen more checks, each scored from 0 to 10. It
+runs on every push to the default branch, once a week (the Maintained check counts recent activity),
+and by hand from the Actions tab. The results go to two places:
+
+- **Code scanning.** Each check that scores below 10 becomes an alert under the Security tab, with what
+  to change. Code scanning is free on a public repository.
+- **The Scorecard API** (`publish_results: true`), where anyone can read them and where the badge gets
+  its score. When the workflow is new, repokeeper prints the badge to add to your README:
+
+```markdown
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/OWNER/NAME/badge)](https://scorecard.dev/viewer/?uri=github.com/OWNER/NAME)
+```
+
+The job is written straight into the file rather than calling a reusable workflow, since the Scorecard
+API accepts published results only from a workflow that keeps to its
+[restrictions](https://github.com/ossf/scorecard-action#workflow-restrictions): no `env` or `defaults`,
+no write permissions at the top (the file has `permissions: {}`), a GitHub-hosted Ubuntu runner, and
+no step but approved actions. The job asks for `security-events: write` (the alerts), `id-token: write`
+(it signs the published results), `contents: read` and `actions: read`. The checkout leaves no
+credentials behind (`persist-credentials: false`), and every action is pinned to a commit:
+`ossf/scorecard-action` v2.6.0, `actions/checkout`, and `github/codeql-action/upload-sarif` at the commit
+`codeql.yml` uses. Dependabot keeps the commits up to date, and a newer commit is not drift.
+
+Scorecard publishes the results of public repositories only, so repokeeper asks GitHub whether the
+repository is public (with `GITHUB_TOKEN` or the GitHub CLI's token when there is one; a public
+repository is readable without):
+
+- **Public:** the workflow is written.
+- **Private, internal, or not on GitHub yet:** nothing is written, and `init`, `update` and `check` say
+  so. A workflow written earlier is removed by the next `update`, as for any module switched off.
+- **No answer** (offline, a rate limit): the workflow is written, and its job skips itself on a private
+  repository (`!github.event.repository.private`). It also runs on the default branch only, so a run
+  started by hand on another branch does nothing.
+
+On GitLab the switch writes nothing: the Scorecard action runs on GitHub Actions. No preset turns the
+module on: publishing the results is the owner's choice.
+
+It needs repokeeper 0.25.0 or newer.
+
 ---
 
 Back to the [README](../README.md).

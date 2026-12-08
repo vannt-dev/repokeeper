@@ -8,7 +8,7 @@ import { run } from "../src/cli.js";
 import { applyPreset } from "../src/commands/presets.js";
 import { defaultConfig } from "../src/config/types.js";
 import { reportsCheck, workflowChecks } from "../src/github/checks.js";
-import { capture, tempDir } from "./helpers.js";
+import { capture, publicRepoApi, tempDir } from "./helpers.js";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" });
 
@@ -42,16 +42,18 @@ async function nodeRepo(): Promise<string> {
 async function repokeeper(dir: string, args: string[], answers?: Array<boolean | undefined>) {
   const c = capture(dir);
   const asked: string[] = [];
+  // the Scorecard workflow is listed for a public repository; no test asks the real GitHub
+  const base = { ...c.io, githubApi: publicRepoApi() };
   const io = answers
     ? {
-        ...c.io,
+        ...base,
         confirm: async (question: string, fallback = false) => {
           asked.push(question);
           const answer = answers[asked.length - 1];
           return answer === undefined ? fallback : answer;
         },
       }
-    : c.io;
+    : base;
   const code = await run(args, io);
   return { code, out: c.out.join("\n"), err: c.err.join("\n"), asked };
 }
@@ -77,6 +79,7 @@ describe("presets", () => {
       automerge: false,
       publish: false,
       workflow_lint: false,
+      scorecard: false,
       health: false,
     });
     expect(applyPreset(base(), "essential").github).toBeUndefined();
@@ -224,13 +227,14 @@ describe("init --interactive", () => {
     "Apply automerge?",
     "Apply publish?",
     "Apply workflow_lint?",
+    "Apply scorecard?",
     "Write these files?",
   ];
 
   it("names the files of each part, takes the answers, and writes only what was chosen", async () => {
     const dir = await nodeRepo();
     // editor, ignore, commits, hooks, ci, release, deps, health, drift, update, security, caches, automerge, publish,
-    // workflow lint, write
+    // workflow lint, scorecard, write
     const init = await repokeeper(
       dir,
       ["init", "--interactive"],
@@ -241,6 +245,7 @@ describe("init --interactive", () => {
         false,
         undefined,
         false,
+        undefined,
         undefined,
         undefined,
         undefined,
@@ -266,6 +271,7 @@ describe("init --interactive", () => {
     expect(init.out).toContain("automerge:\n  .github/workflows/automerge.yml");
     expect(init.out).toContain("publish:\n  .github/workflows/release.yml");
     expect(init.out).toContain("workflow_lint:\n  .github/workflows/workflow-lint.yml\n  .github/zizmor.yml");
+    expect(init.out).toContain("scorecard:\n  .github/workflows/scorecard.yml");
 
     const config = parse(await readFile(join(dir, ".repokeeper.yml"), "utf8"));
     expect(config.modules).toMatchObject({ commits: true, hooks: false, ci: true, release: false, deps: true });
@@ -290,6 +296,9 @@ describe("init --interactive", () => {
     expect(config.modules).not.toHaveProperty("workflow_lint");
     expect(existsSync(join(dir, ".github/workflows/workflow-lint.yml"))).toBe(false);
     expect(existsSync(join(dir, ".github/zizmor.yml"))).toBe(false);
+    // and for the Scorecard
+    expect(config.modules).not.toHaveProperty("scorecard");
+    expect(existsSync(join(dir, ".github/workflows/scorecard.yml"))).toBe(false);
     expect(existsSync(join(dir, "lefthook.yml"))).toBe(false);
     expect(existsSync(join(dir, "release-please-config.json"))).toBe(false);
     expect(existsSync(join(dir, "commitlint.config.mjs"))).toBe(true);
@@ -323,6 +332,8 @@ describe("init --interactive", () => {
     answers[13] = true;
     // and the workflow lint
     answers[14] = true;
+    // and the Scorecard, for a repository GitHub shows to everyone
+    answers[15] = true;
     const taken = await repokeeper(other, ["init", "-i", "--preset", "essential"], answers);
     expect(taken.out).toContain(
       "note: modules.publish writes nothing: it publishes what modules.release releases, which is off",
@@ -340,6 +351,8 @@ describe("init --interactive", () => {
     expect(parse(await readFile(join(other, ".repokeeper.yml"), "utf8")).modules.workflow_lint).toBe(true);
     expect(existsSync(join(other, ".github/workflows/workflow-lint.yml"))).toBe(true);
     expect(existsSync(join(other, ".github/zizmor.yml"))).toBe(true);
+    expect(parse(await readFile(join(other, ".repokeeper.yml"), "utf8")).modules.scorecard).toBe(true);
+    expect(existsSync(join(other, ".github/workflows/scorecard.yml"))).toBe(true);
     expect(parse(await readFile(join(other, ".repokeeper.yml"), "utf8")).modules.health.license).toBe("MIT");
     expect(existsSync(join(other, "CONTRIBUTING.md"))).toBe(true);
   });

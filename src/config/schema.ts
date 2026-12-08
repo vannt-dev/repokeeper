@@ -45,6 +45,7 @@ export const configSchema = {
         automerge: flag,
         publish: flag,
         workflow_lint: flag,
+        scorecard: flag,
         health: {
           anyOf: [
             { const: false },

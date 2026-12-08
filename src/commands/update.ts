@@ -32,7 +32,7 @@ export async function updateCommand(
   assertSupportedStandard(config.standard);
   const lock = await readLock(root);
   if (!lock) throw new UsageError(".repokeeper/lock.json is missing; run `repokeeper init --relock` first");
-  const ctx = await buildContext(root, { ...config, standard: STANDARD_VERSION });
+  const ctx = await buildContext(root, { ...config, standard: STANDARD_VERSION }, undefined, io.githubApi);
   const adopt = options.adoptAll ? ("all" as const) : new Set(options.adopt);
   const result = await computeSync(root, planOutputs(ctx), lock, {
     adopt,

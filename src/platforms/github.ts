@@ -568,6 +568,60 @@ export const githubPlatform: PlatformAdapter = {
     ];
   },
 
+  scorecard(ctx: ModuleContext): Output[] {
+    // Scorecard publishes the results of public repositories only. A repository GitHub could not be asked
+    // about (null) is written: the job's condition skips it if it turns out to be private.
+    if (ctx.repo.visibility && ctx.repo.visibility !== "public") return [];
+    const path = ".github/workflows/scorecard.yml";
+    // Scorecard's API takes published results only from a workflow without env, defaults or write
+    // permissions at the top, whose job runs on a GitHub-hosted Ubuntu runner without env, defaults,
+    // containers or services, and with no step but approved actions. Not a reusable workflow, then,
+    // and no `run` step.
+    return [
+      workflowKey("scorecard", path, ["name"], "scorecard"),
+      workflowKey("scorecard", path, ["on"], {
+        // Scorecard reads the default branch only
+        push: { branches: [defaultBranch(ctx.config)] },
+        // weekly as well: the Maintained check counts recent activity, and the checks change
+        schedule: [{ cron: "29 6 * * 4" }],
+        workflow_dispatch: null,
+      }),
+      workflowKey("scorecard", path, ["permissions"], {}),
+      workflowKey("scorecard", path, ["concurrency"], {
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expressions
+        group: "${{ github.workflow }}-${{ github.ref }}",
+        "cancel-in-progress": true,
+      }),
+      workflowKey("scorecard", path, ["jobs", "analysis"], {
+        // workflow_dispatch can start it on any branch; a repository made private later has nothing to publish
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template
+        if: "${{ github.ref_name == github.event.repository.default_branch && !github.event.repository.private }}",
+        "runs-on": "ubuntu-latest",
+        permissions: {
+          // the results become code scanning alerts
+          "security-events": "write",
+          // signs the results published to api.scorecard.dev, which the badge reads
+          "id-token": "write",
+          contents: "read",
+          actions: "read",
+        },
+        steps: [
+          { name: "Check out", uses: pinned(ACTION_PINS.checkout), with: { "persist-credentials": false } },
+          {
+            name: "Run Scorecard",
+            uses: pinned(ACTION_PINS.scorecard),
+            with: { results_file: "results.sarif", results_format: "sarif", publish_results: true },
+          },
+          {
+            name: "Upload to code scanning",
+            uses: pinned(ACTION_PINS.uploadSarif),
+            with: { sarif_file: "results.sarif" },
+          },
+        ],
+      }),
+    ];
+  },
+
   registryPublish(_ctx: ModuleContext, stack: ResolvedStack, registry: Registry): Output[] {
     // A job of release.yml itself, not a reusable workflow: PyPI does not take a reusable workflow as a
     // trusted publisher, and npm checks the name of the calling workflow. Both then name release.yml.
