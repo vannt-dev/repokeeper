@@ -25,7 +25,7 @@ export async function checkCommand(root: string, options: CommandOptions, io: Io
     io.err("repokeeper: .repokeeper/lock.json is missing; run `repokeeper init --relock`");
     return 1;
   }
-  const ctx = await buildContext(root, config);
+  const ctx = await buildContext(root, config, undefined, io.githubApi);
   const result = await computeSync(root, planOutputs(ctx), lock, {
     adopt: new Set(),
     accept: new Set(),

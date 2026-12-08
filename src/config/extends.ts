@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { type Document, isNode, LineCounter, parseDocument } from "yaml";
 import { ApiError, ConfigError } from "../errors.js";
-import { type GitHubApi, resolveToken, restApi } from "../github/api.js";
+import { type GitHubApi, readApi } from "../github/api.js";
 
 /** How many files deep an `extends` chain may go, counted from the repository's own file. */
 export const MAX_EXTENDS_DEPTH = 5;
@@ -55,7 +55,7 @@ export async function resolveSources(root: string, repo: ConfigSource, api?: Git
   const seen = new Set<string>();
   let client: Promise<GitHubApi> | undefined = api ? Promise.resolve(api) : undefined;
   const github = () => {
-    client ??= defaultApi();
+    client ??= readApi();
     return client;
   };
 
@@ -200,15 +200,6 @@ async function fetchText(
     throw fail("it is not a file");
   }
   return Buffer.from(data.content, data.encoding === "base64" ? "base64" : "utf8").toString("utf8");
-}
-
-/** A client with the token of the environment, or without one: a public repository is read either way. */
-async function defaultApi(): Promise<GitHubApi> {
-  try {
-    return restApi(await resolveToken());
-  } catch {
-    return restApi(undefined);
-  }
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {

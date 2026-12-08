@@ -4,12 +4,23 @@ import { CONFIG_FILE } from "../config/load.js";
 import type { RepokeeperConfig } from "../config/types.js";
 import { ConfigError, UsageError } from "../errors.js";
 import { repoInfo } from "../git.js";
+import { type GitHubApi, readApi } from "../github/api.js";
+import { repoVisibility } from "../github/visibility.js";
 import type { ModuleContext, RepoInfo } from "../model.js";
 import { platformFor } from "../platforms/index.js";
 import { getStackPack } from "../stacks/index.js";
 import { stackDirectory } from "../stacks/support.js";
 
-export async function buildContext(root: string, config: RepokeeperConfig, repo?: RepoInfo): Promise<ModuleContext> {
+/**
+ * The context every module plans from. `api` is asked whether the repository is public, and only when a
+ * module needs to know; without one, the REST API with the token of the environment, if there is one.
+ */
+export async function buildContext(
+  root: string,
+  config: RepokeeperConfig,
+  repo?: RepoInfo,
+  api?: GitHubApi,
+): Promise<ModuleContext> {
   const platform = platformFor(config.platform);
   const unsupported = config.stacks.find((id) => !platform.stacks.includes(id));
   if (unsupported) {
@@ -34,5 +45,18 @@ export async function buildContext(root: string, config: RepokeeperConfig, repo?
       return { ...(await getStackPack(id).resolve(join(root, directory), options)), directory };
     }),
   );
-  return { config, stacks, platform, repo: repo ?? (await repoInfo(root, config.platform)) };
+  const known = repo ?? (await repoInfo(root, config.platform));
+  return { config, stacks, platform, repo: await withVisibility(known, config, api) };
+}
+
+/**
+ * The repository with its visibility, read from GitHub when `modules.scorecard` needs it: Scorecard
+ * publishes the results of public repositories only. Read the same way by init, update and check, so
+ * they plan the same files.
+ */
+async function withVisibility(repo: RepoInfo, config: RepokeeperConfig, api?: GitHubApi): Promise<RepoInfo> {
+  if (repo.visibility !== undefined || !config.modules.scorecard || config.platform !== "github" || !repo.owner) {
+    return repo;
+  }
+  return { ...repo, visibility: await repoVisibility(api ?? (await readApi()), repo.owner, repo.name) };
 }

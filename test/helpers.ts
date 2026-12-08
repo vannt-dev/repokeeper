@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Io } from "../src/cli.js";
 import { defaultConfig, type ModulesConfig, type RepokeeperConfig } from "../src/config/types.js";
+import type { GitHubApi } from "../src/github/api.js";
 import type { ModuleContext, Output, RepoInfo, ResolvedStack } from "../src/model.js";
 import { githubPlatform } from "../src/platforms/github.js";
 import { gitlabPlatform } from "../src/platforms/gitlab.js";
@@ -84,4 +85,9 @@ export async function syncOnce(root: string, outputs: Output[], standard = "1.1.
   const result = await computeSync(root, outputs, lock, { adopt: new Set(), accept: new Set() });
   await applySync(root, result, lock, standard);
   return result;
+}
+
+/** A fake GitHub that shows every repository to everyone, for a test that turns on `modules.scorecard`. */
+export function publicRepoApi(): GitHubApi {
+  return { request: async () => ({ status: 200, data: { private: false, visibility: "public" } }) };
 }

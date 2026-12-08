@@ -31,6 +31,7 @@ export const MODULE_IDS: ModuleId[] = [
   "automerge",
   "publish",
   "workflow_lint",
+  "scorecard",
 ];
 
 /**
@@ -46,6 +47,8 @@ export const MODULE_IDS: ModuleId[] = [
  * Nor is publishing (`modules.publish`): it needs a trusted publisher set up on the registry first, and
  * not every package is meant to be public. Nor is the workflow lint (`modules.workflow_lint`): on a repository
  * with workflows of its own it fails until their findings are fixed, so it is switched on when that work is planned.
+ * Nor is the OpenSSF Scorecard (`modules.scorecard`): it publishes the repository's results to a public
+ * API, which only a public repository can do, and is the owner's choice to make.
  */
 export function applyPreset(config: RepokeeperConfig, preset: Preset): RepokeeperConfig {
   if (preset === "standard") return config;
@@ -65,6 +68,7 @@ export function applyPreset(config: RepokeeperConfig, preset: Preset): Repokeepe
         automerge: false,
         publish: false,
         workflow_lint: false,
+        scorecard: false,
         health: false,
       },
     };
@@ -139,6 +143,7 @@ export async function chooseModules(
       automerge: true,
       publish: true,
       workflow_lint: true,
+      scorecard: true,
       health,
     },
   };

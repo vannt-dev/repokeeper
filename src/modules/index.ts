@@ -11,6 +11,7 @@ import { healthModule } from "./health.js";
 import { hooksModule } from "./hooks.js";
 import { publishModule } from "./publish.js";
 import { releaseModule } from "./release.js";
+import { scorecardModule } from "./scorecard.js";
 import { securityModule } from "./security.js";
 import { workflowLintModule } from "./workflow-lint.js";
 
@@ -29,4 +30,5 @@ export const MODULES: Module[] = [
   automergeModule,
   publishModule,
   workflowLintModule,
+  scorecardModule,
 ];

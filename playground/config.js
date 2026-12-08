@@ -26,6 +26,8 @@ export const PUBLISH_NEEDS_VERSION = "0.11.0";
 export const LICENSE_NEEDS_VERSION = "0.16.0";
 /** The same for the workflow lint. */
 export const WORKFLOW_LINT_NEEDS_VERSION = "0.17.0";
+/** The same for the OpenSSF Scorecard. */
+export const SCORECARD_NEEDS_VERSION = "0.25.0";
 
 /** The licenses repokeeper can write, by SPDX id; a test holds this to src/licenses.ts. */
 export const LICENSES = [
@@ -132,6 +134,11 @@ export const MODULES = [
     label: "Workflow lint",
     hint: "a workflow that checks the workflows themselves with actionlint and zizmor (GitHub)",
   },
+  {
+    id: "scorecard",
+    label: "OpenSSF Scorecard",
+    hint: "a weekly workflow that scores the repository's security practices and publishes the results for a badge (public GitHub repositories)",
+  },
 ];
 
 /** What stands in for a detail the form was left empty on; `problems` reports each one still in use. */
@@ -154,10 +161,20 @@ const ESSENTIAL_OFF = [
   "automerge",
   "publish",
   "workflow_lint",
+  "scorecard",
 ];
 
 /** The switches no preset turns on. */
-const IN_NO_PRESET = ["drift", "autoupdate", "security", "cache_cleanup", "automerge", "publish", "workflow_lint"];
+const IN_NO_PRESET = [
+  "drift",
+  "autoupdate",
+  "security",
+  "cache_cleanup",
+  "automerge",
+  "publish",
+  "workflow_lint",
+  "scorecard",
+];
 
 /** The module switches of a preset, `health` as a plain on or off. */
 export function presetModules(preset) {
@@ -235,6 +252,7 @@ export function buildConfig(input) {
       ...(modules.automerge ? { automerge: true } : {}),
       ...(modules.publish ? { publish: true } : {}),
       ...(modules.workflow_lint ? { workflow_lint: true } : {}),
+      ...(modules.scorecard ? { scorecard: true } : {}),
       health: modules.health
         ? {
             license: health.license,
@@ -341,6 +359,15 @@ export function problems(input) {
         : newerThanFile(WORKFLOW_LINT_NEEDS_VERSION)
           ? `The workflow lint needs repokeeper ${WORKFLOW_LINT_NEEDS_VERSION} or newer. It fails until the findings in workflows of your own are fixed.`
           : "The workflow lint fails until the findings in workflows of your own are fixed.",
+    );
+  }
+  if (input.modules.scorecard) {
+    found.push(
+      !github
+        ? "OpenSSF Scorecard is written for GitHub only: on GitLab the switch writes nothing."
+        : newerThanFile(SCORECARD_NEEDS_VERSION)
+          ? `OpenSSF Scorecard needs repokeeper ${SCORECARD_NEEDS_VERSION} or newer, and a public repository.`
+          : "OpenSSF Scorecard publishes results of public repositories only: on a private one the switch writes nothing.",
     );
   }
   if (input.platform === "github") {

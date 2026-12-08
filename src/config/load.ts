@@ -99,7 +99,8 @@ function finishConfig(sources: ConfigSource[]): RepokeeperConfig {
 
 export function renderConfig(config: RepokeeperConfig): string {
   // written only when on: a file without the line is one every earlier repokeeper reads as well
-  const { autoupdate, security, cache_cleanup, automerge, publish, workflow_lint, ...modules } = config.modules;
+  const { autoupdate, security, cache_cleanup, automerge, publish, workflow_lint, scorecard, ...modules } =
+    config.modules;
   const asked = {
     ...(autoupdate ? { autoupdate } : {}),
     ...(security ? { security } : {}),
@@ -107,6 +108,7 @@ export function renderConfig(config: RepokeeperConfig): string {
     ...(automerge ? { automerge } : {}),
     ...(publish ? { publish } : {}),
     ...(workflow_lint ? { workflow_lint } : {}),
+    ...(scorecard ? { scorecard } : {}),
   };
   const written = {
     ...config,
@@ -163,6 +165,7 @@ function withDefaults(
       automerge: modules.automerge ?? false,
       publish: modules.publish ?? false,
       workflow_lint: modules.workflow_lint ?? false,
+      scorecard: modules.scorecard ?? false,
       health: modules.health,
     },
     owned: data.owned ?? [],

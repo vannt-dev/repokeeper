@@ -229,6 +229,11 @@ export const gitlabPlatform: PlatformAdapter = {
     return [];
   },
 
+  // the Scorecard action runs on GitHub Actions; printWarnings says so
+  scorecard(): Output[] {
+    return [];
+  },
+
   ciWorkflow(ctx: ModuleContext): Output[] {
     const jobs: Output[] = [];
     const node = ctx.stacks.find((stack) => stack.id === "node")?.ci;
