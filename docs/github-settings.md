@@ -30,7 +30,9 @@ github:
 ```
 
 With `modules.ci` on, `required_checks` defaults to `["CI result"]`: the last job of the generated
-`ci.yml`, which waits for every other job and fails when one failed or was cancelled. A job skipped
+`ci.yml`, which waits for every other job and passes only when each one succeeded or was skipped.
+Any other result fails it, and its log names that result: a failed or cancelled job, a job that never
+got a runner (GitHub reports it as `abandoned`), or a result GitHub adds later. A job skipped
 because a pull request changes only documentation still passes it, so requiring this one check is
 safe with `skip_when_only`. A name is required from GitHub Actions; write
 `{ context: "Sonar", integration_id: null }` to accept a check from any app.
