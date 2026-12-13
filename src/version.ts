@@ -46,8 +46,8 @@ export const ACTION_PINS = {
   // the same commit as the CodeQL steps of codeql.yml
   uploadSarif: {
     action: "github/codeql-action/upload-sarif",
-    sha: "915412ff23e8b7659517e607487dbeae018f2934",
-    version: "v4.39.5",
+    sha: "819595899d1cfe1cc8699600736abce75d59edb3",
+    version: "v4.39.6",
   },
 } as const;
 
