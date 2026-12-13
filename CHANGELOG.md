@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/vannt-dev/repokeeper/compare/v0.25.0...v0.25.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **scorecard:** pin upload-sarif to codeql-action v4.39.6 ([#142](https://github.com/vannt-dev/repokeeper/issues/142)) ([981abc9](https://github.com/vannt-dev/repokeeper/commit/981abc922544e6d882878cecb0fd9632cea730ea))
+
 ## [0.25.0](https://github.com/vannt-dev/repokeeper/compare/v0.24.0...v0.25.0) (2026-12-08)
 
 
